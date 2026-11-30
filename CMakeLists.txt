@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(satdepsolver_tcl VERSION 0.1.0 LANGUAGES C CXX)
+project(satdepsolver_tcl VERSION 0.1.1 LANGUAGES C CXX)
 include(GNUInstallDirs)
 
 if(NOT TARGET satdepsolver::satdepsolver)
@@ -13,9 +13,12 @@ find_path(TCL_INCLUDE_PATH tcl.h PATH_SUFFIXES tcl9.1 REQUIRED)
 find_library(TCL_STUB_LIBRARY NAMES tclstub tclstub9.1 REQUIRED)
 find_program(TCL_TCLSH NAMES tclsh9.1 REQUIRED)
 
-add_library(satdepsolver_tcl_objects OBJECT src/binding.cc src/semver/semver.c)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/semver.tcl)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/semver.tcl" SEMVER_SCRIPT)
+configure_file(src/semver_script.hpp.in semver_script.hpp @ONLY)
+add_library(satdepsolver_tcl_objects OBJECT src/binding.cc)
 target_compile_features(satdepsolver_tcl_objects PRIVATE cxx_std_17)
-target_include_directories(satdepsolver_tcl_objects PRIVATE "${TCL_INCLUDE_PATH}")
+target_include_directories(satdepsolver_tcl_objects PRIVATE "${TCL_INCLUDE_PATH}" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(satdepsolver_tcl_objects PRIVATE USE_TCL_STUBS)
 target_link_libraries(satdepsolver_tcl_objects PRIVATE satdepsolver::satdepsolver)
 set_target_properties(satdepsolver_tcl_objects PROPERTIES POSITION_INDEPENDENT_CODE ON
@@ -41,6 +44,8 @@ install(DIRECTORY licenses/ DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/satde
 if(PROJECT_IS_TOP_LEVEL)
     include(CTest)
     if(BUILD_TESTING)
+        add_test(NAME semver COMMAND "${TCL_TCLSH}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/semver.tcl"
+                 "$<TARGET_FILE:satdepsolver_tcl_shared>")
         add_test(NAME bindings COMMAND "${TCL_TCLSH}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/binding.tcl"
                  "$<TARGET_FILE_DIR:satdepsolver_tcl_shared>")
     endif()

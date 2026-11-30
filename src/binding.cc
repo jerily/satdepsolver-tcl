@@ -4,6 +4,7 @@
 #endif
 #include <satdepsolver.h>
 #include "version.hpp"
+#include "semver_script.hpp"
 #include <algorithm>
 #include <set>
 #include <unordered_map>
@@ -59,6 +60,38 @@ int failure(Tcl_Interp* interp, const char* kind, const std::string& message) {
 // The Tcl callback's result and all its return options survive unwinding.
 struct CallbackFailure { Tcl_InterpState state; };
 
+// Input objects belong to the problem or to the retained provider reply.
+Tcl_Obj* semver(Tcl_Interp* interp, const char* procedure, Tcl_Obj* input) {
+    Reference command(Tcl_NewStringObj(procedure, -1));
+    Tcl_Obj* words[] = {command.obj, input};
+    if (Tcl_EvalObjv(interp, 2, words, TCL_EVAL_GLOBAL) != TCL_OK) {
+        throw CallbackFailure{Tcl_SaveInterpState(interp, TCL_ERROR)};
+    }
+    return Tcl_GetObjResult(interp);
+}
+
+Version parsed_version(Tcl_Interp* interp, Tcl_Obj* descriptor) {
+    auto fields = elements(interp, descriptor);
+    if (fields.size() != 3) throw std::invalid_argument("Invalid semver descriptor");
+    return {string_value(fields[0]), string_value(fields[1])};
+}
+
+Versions version_range(Tcl_Interp* interp, Tcl_Obj* text) {
+    auto terms = elements(interp, semver(interp, "::satdepsolver::semver::terms", text));
+    auto range = Versions::full();
+    for (std::size_t i = 0; i < terms.size(); i += 2) {
+        auto op = string_value(terms.at(i));
+        auto v = parsed_version(interp, terms.at(i + 1));
+        auto bound = Versions::singleton(v);
+        if (op == ">=") bound = Versions::higher_than(v);
+        else if (op == ">") bound = Versions::strictly_higher_than(v);
+        else if (op == "<=") bound = Versions::lower_than(v);
+        else if (op == "<") bound = Versions::strictly_lower_than(v);
+        range = range.intersection_with(bound);
+    }
+    return range;
+}
+
 class Provider : public DependencyProvider<Versions> {
     Tcl_Interp* interp;
     Tcl_Obj* prefix; // solve's objv remains live throughout this synchronous call.
@@ -84,7 +117,7 @@ public:
             std::string name = string_value(pair[0]);
             if (name.empty()) throw std::invalid_argument("Empty package name");
             auto id = pool->intern_package_name(name);
-            result.push_back(pool->intern_version_set(id, version_range(string_value(pair[1]))));
+            result.push_back(pool->intern_version_set(id, version_range(interp, pair[1])));
             if (prefetch) pending.insert(name);
         }
         return result;
@@ -120,7 +153,7 @@ public:
         auto* locked = field(interp, reply.obj, "locked");
         PackageCandidates candidates;
         for (auto* row : elements(interp, field(interp, reply.obj, "candidates", true))) {
-            Version version(string_value(field(interp, row, "version", true)));
+            auto version = parsed_version(interp, semver(interp, "::satdepsolver::semver::parse", field(interp, row, "version", true)));
             auto id = pool->intern_solvable(name_id, version);
             auto requires = parse_requirements(field(interp, row, "requirements"));
             KnownDependencies deps;
@@ -207,37 +240,13 @@ int solve(void*, Tcl_Interp* interp, Tcl_Size argc, Tcl_Obj* const argv[]) try {
     return failure(interp, "INTERNAL", error.what());
 }
 
-int compare(void*, Tcl_Interp* interp, Tcl_Size argc, Tcl_Obj* const argv[]) try {
-    if (argc != 3) {
-        Tcl_WrongNumArgs(interp, 1, argv, "version otherVersion");
-        return TCL_ERROR;
-    }
-    Tcl_SetObjResult(interp, Tcl_NewIntObj(Version(string_value(argv[1])).compare(Version(string_value(argv[2])))));
-    return TCL_OK;
-} catch (const std::exception& error) {
-    return failure(interp, "INVALID", error.what());
-}
-
-int satisfies(void*, Tcl_Interp* interp, Tcl_Size argc, Tcl_Obj* const argv[]) try {
-    if (argc != 3) {
-        Tcl_WrongNumArgs(interp, 1, argv, "version range");
-        return TCL_ERROR;
-    }
-    Version version(string_value(argv[1]));
-    auto range = version_range(string_value(argv[2]));
-    Tcl_SetObjResult(interp, Tcl_NewBooleanObj(range.contains(version)));
-    return TCL_OK;
-} catch (const std::exception& error) {
-    return failure(interp, "INVALID", error.what());
-}
 } // namespace
 
 extern "C" DLLEXPORT int Satdepsolver_Init(Tcl_Interp* interp) {
     if (!Tcl_InitStubs(interp, "9.1", 0)) return TCL_ERROR;
     if (!Tcl_FindNamespace(interp, "::satdepsolver", nullptr, 0) &&
         !Tcl_CreateNamespace(interp, "::satdepsolver", nullptr, nullptr)) return TCL_ERROR;
+    if (Tcl_EvalEx(interp, semver_script, sizeof(semver_script) - 1, TCL_EVAL_GLOBAL) != TCL_OK) return TCL_ERROR;
     Tcl_CreateObjCommand2(interp, "::satdepsolver::solve", solve, nullptr, nullptr);
-    Tcl_CreateObjCommand2(interp, "::satdepsolver::compare", compare, nullptr, nullptr);
-    Tcl_CreateObjCommand2(interp, "::satdepsolver::satisfies", satisfies, nullptr, nullptr);
-    return Tcl_PkgProvide(interp, "satdepsolver-tcl", "0.1.0");
+    return Tcl_PkgProvide(interp, "satdepsolver-tcl", "0.1.1");
 }

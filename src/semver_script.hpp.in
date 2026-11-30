@@ -1,0 +1,2 @@
+// Generated from semver.tcl for both the static and loadable packages.
+constexpr char semver_script[] = R"semver(@SEMVER_SCRIPT@)semver";
