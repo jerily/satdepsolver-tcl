@@ -16,7 +16,7 @@ cmake --install build --prefix /your/prefix
 Use `-DSATDEPSOLVER_SOURCE_DIR=/path/to/satdepsolver-cpp` to build against the pinned header checkout. Add the installed package directory to Tcl's `auto_path` if the prefix is outside the interpreter's normal package path.
 
 ```tcl
-package require satdepsolver-tcl 0.1.1
+package require satdepsolver-tcl 0.1.2
 proc localCandidates {catalog demanded otherPending} {
     if {[dict exists $catalog $demanded]} {return [dict get $catalog $demanded]}
     return {candidates {}}

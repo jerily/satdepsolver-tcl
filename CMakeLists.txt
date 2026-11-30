@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(satdepsolver_tcl VERSION 0.1.1 LANGUAGES C CXX)
+project(satdepsolver_tcl VERSION 0.1.2 LANGUAGES C CXX)
 include(GNUInstallDirs)
 
 if(NOT TARGET satdepsolver::satdepsolver)

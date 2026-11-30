@@ -26,6 +26,9 @@ foreach {version range matches} {
     1.2.3 ==1.2.3 1
     8.6.15 >=8.6.14,<9 1
     9.0.0-beta.2 <9.0.0 0
+    1.1 <2,==1 0
+    1.1 ==1,<2 0
+    1.0 >1,>=0 0
     2.0 >2,<1 0
     0 >2,<1 0
 } {check satisfies $version $range $matches}
@@ -43,11 +46,30 @@ proc candidates {versions name pending} {
 foreach {versions range expected} {
     {1-a 1-a.0 1-ab} <=1-a.0 1.0.0-a.0
     {1-10 1-2 1-a} <1-a 1.0.0-10
+    {1 1.1 2} <2,==1 1.0.0
+    {1 1.1 2} ==1,<2 1.0.0
     {1.0.0 2.0.0 1.9+meta} ^1 1.9.0
     {1 1.2 2} >=1.1,<2 1.2.0
 } {
     set solution [::satdepsolver::solve [dict create requirements [list [list pkg $range]]] [list candidates $versions]]
     if {[dict get $solution selected pkg] ne $expected} {error "unexpected selection for $versions and $range"}
+}
+
+# Check every pairing of interval operators against the conjunction of its
+# individual terms, including empty intersections and equal endpoints.
+foreach first {<2 <=2 >1 >=1 ==1 ^1} {
+    foreach second {<1 <=1 >2 >=2 ==2 ^2} {
+        foreach version {0 1 1-beta 1.1 2 2-beta 3} {
+            set range $first,$second
+            set expected [expr {[::satdepsolver::satisfies $version $first] && [::satdepsolver::satisfies $version $second]}]
+            check satisfies $version $range $expected
+            set code [catch {::satdepsolver::solve [dict create requirements [list [list pkg $range]]] [list candidates [list $version]]} message options]
+            if {$expected && $code} {error "solver rejected $version in $range: $message"}
+            if {!$expected && (!$code || [dict get $options -errorcode] ne {SATDEPSOLVER UNSAT})} {
+                error "expected an unsatisfiable solve for $version in $range"
+            }
+        }
+    }
 }
 
 # Optional differential test with the previous release in a separate interpreter.

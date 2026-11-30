@@ -73,17 +73,41 @@ proc ::satdepsolver::semver::terms {range} {
     return $terms
 }
 
+# A bound is {versionDescriptor inclusive}. Keep the larger lower bound or
+# smaller upper bound. At equal endpoints an exclusive bound wins.
+proc ::satdepsolver::semver::tighten {current version inclusive direction} {
+    if {$current eq ""} {return [list $version $inclusive]}
+    set order [string compare [lindex $version 0] [lindex $current 0 0]]
+    if {$order * $direction > 0 || ($order == 0 && !$inclusive)} {
+        return [list $version $inclusive]
+    }
+    return $current
+}
+
+# An empty list denotes an empty intersection. A pair of absent bounds
+# denotes all versions. Tcl and SAT both consume this normalized interval.
+proc ::satdepsolver::semver::interval {range} {
+    set lower {}
+    set upper {}
+    foreach {operator bound} [terms $range] {
+        if {$operator in {> >= =}} {set lower [tighten $lower $bound [expr {$operator ne ">"}] 1]}
+        if {$operator in {< <= =}} {set upper [tighten $upper $bound [expr {$operator ne "<"}] -1]}
+    }
+    if {$lower ne "" && $upper ne ""} {
+        set order [string compare [lindex $lower 0 0] [lindex $upper 0 0]]
+        if {$order > 0 || ($order == 0 && !([lindex $lower 1] && [lindex $upper 1]))} {return {}}
+    }
+    return [list $lower $upper]
+}
+
 proc ::satdepsolver::satisfies {version range} {
     set key [lindex [semver::parse $version] 0]
-    foreach {operator bound} [semver::terms $range] {
-        set order [string compare $key [lindex $bound 0]]
-        switch -- $operator {
-            >  {if {$order <= 0} {return 0}}
-            >= {if {$order < 0} {return 0}}
-            <  {if {$order >= 0} {return 0}}
-            <= {if {$order > 0} {return 0}}
-            =  {if {$order != 0} {return 0}}
-        }
+    set interval [semver::interval $range]
+    if {![llength $interval]} {return 0}
+    foreach bound $interval direction {1 -1} {
+        if {$bound eq ""} continue
+        set order [string compare $key [lindex $bound 0 0]]
+        if {$order * $direction < 0 || ($order == 0 && ![lindex $bound 1])} {return 0}
     }
     return 1
 }

@@ -76,20 +76,23 @@ Version parsed_version(Tcl_Interp* interp, Tcl_Obj* descriptor) {
     return {string_value(fields[0]), string_value(fields[1])};
 }
 
-Versions version_range(Tcl_Interp* interp, Tcl_Obj* text) {
-    auto terms = elements(interp, semver(interp, "::satdepsolver::semver::terms", text));
-    auto range = Versions::full();
-    for (std::size_t i = 0; i < terms.size(); i += 2) {
-        auto op = string_value(terms.at(i));
-        auto v = parsed_version(interp, terms.at(i + 1));
-        auto bound = Versions::singleton(v);
-        if (op == ">=") bound = Versions::higher_than(v);
-        else if (op == ">") bound = Versions::strictly_higher_than(v);
-        else if (op == "<=") bound = Versions::lower_than(v);
-        else if (op == "<") bound = Versions::strictly_lower_than(v);
-        range = range.intersection_with(bound);
+BoundVariant<Version> range_bound(Tcl_Interp* interp, Tcl_Obj* endpoint) {
+    auto fields = elements(interp, endpoint);
+    if (fields.empty()) return Unbounded{};
+    int inclusive;
+    if (fields.size() != 2 || Tcl_GetBooleanFromObj(interp, fields[1], &inclusive) != TCL_OK) {
+        throw std::invalid_argument("Invalid semver endpoint");
     }
-    return range;
+    auto version = parsed_version(interp, fields[0]);
+    if (inclusive) return Included<Version>{version};
+    return Excluded<Version>{version};
+}
+
+Versions version_range(Tcl_Interp* interp, Tcl_Obj* text) {
+    auto bounds = elements(interp, semver(interp, "::satdepsolver::semver::interval", text));
+    if (bounds.empty()) return Versions::empty();
+    if (bounds.size() != 2) throw std::invalid_argument("Invalid semver interval");
+    return Range<Version>({{range_bound(interp, bounds[0]), range_bound(interp, bounds[1])}});
 }
 
 class Provider : public DependencyProvider<Versions> {
@@ -248,5 +251,5 @@ extern "C" DLLEXPORT int Satdepsolver_Init(Tcl_Interp* interp) {
         !Tcl_CreateNamespace(interp, "::satdepsolver", nullptr, nullptr)) return TCL_ERROR;
     if (Tcl_EvalEx(interp, semver_script, sizeof(semver_script) - 1, TCL_EVAL_GLOBAL) != TCL_OK) return TCL_ERROR;
     Tcl_CreateObjCommand2(interp, "::satdepsolver::solve", solve, nullptr, nullptr);
-    return Tcl_PkgProvide(interp, "satdepsolver-tcl", "0.1.1");
+    return Tcl_PkgProvide(interp, "satdepsolver-tcl", "0.1.2");
 }
