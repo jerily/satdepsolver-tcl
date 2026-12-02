@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(satdepsolver_tcl VERSION 0.1.2 LANGUAGES C CXX)
+project(satdepsolver_tcl VERSION 0.1.3 LANGUAGES C CXX)
 include(GNUInstallDirs)
 
 if(NOT TARGET satdepsolver::satdepsolver)
@@ -39,6 +39,7 @@ package ifneeded satdepsolver-tcl ${PROJECT_VERSION} [list load [file join \$dir
 install(TARGETS satdepsolver_tcl_shared LIBRARY DESTINATION "${pkg_dir}" RUNTIME DESTINATION "${pkg_dir}")
 install(TARGETS satdepsolver_tcl_static ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/pkgIndex.tcl" DESTINATION "${pkg_dir}")
+install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/satdepsolver-tcl")
 install(DIRECTORY licenses/ DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/satdepsolver-tcl")
 
 if(PROJECT_IS_TOP_LEVEL)

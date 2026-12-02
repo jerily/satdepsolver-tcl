@@ -1,6 +1,6 @@
 # satdepsolver-tcl
 
-Private Tcl 9.1 binding to the C++17 satdepsolver 0.6 library. It resolves a dependency problem against metadata supplied by the caller. It does no network or filesystem I/O while resolving.
+Tcl 9.1 binding to the C++17 satdepsolver 0.6 library. It resolves a dependency problem against metadata supplied by the caller. It does no network or filesystem I/O while resolving.
 
 ## Build and load
 
@@ -16,7 +16,7 @@ cmake --install build --prefix /your/prefix
 Use `-DSATDEPSOLVER_SOURCE_DIR=/path/to/satdepsolver-cpp` to build against the pinned header checkout. Add the installed package directory to Tcl's `auto_path` if the prefix is outside the interpreter's normal package path.
 
 ```tcl
-package require satdepsolver-tcl 0.1.2
+package require satdepsolver-tcl 0.1.3
 proc localCandidates {catalog demanded otherPending} {
     if {[dict exists $catalog $demanded]} {return [dict get $catalog $demanded]}
     return {candidates {}}
@@ -46,4 +46,4 @@ For a statically linked executable, link CMake target `satdepsolver-tcl::static`
 
 ## Notices
 
-This repository is private. The embedded Tcl semver policy follows the original parser by Tomas Aparicio and the version adapter from ttrek. Their MIT license notices are in [licenses](licenses). The build uses the BSD-3-Clause satdepsolver headers and their MPL-2.0 range header. Copies of these licenses are included. No additional redistribution grant for the private wrapper is made here.
+The binding is distributed under the [BSD 3-Clause License](LICENSE). The embedded Tcl semver policy follows the original parser by Tomas Aparicio and the version adapter from ttrek. Their MIT license notices are in [licenses](licenses). The build uses the BSD-3-Clause satdepsolver headers and their MPL-2.0 range header. Copies of these licenses are included.

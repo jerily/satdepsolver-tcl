@@ -1,7 +1,7 @@
 package require Tcl 9.1
 lappend auto_path [lindex $argv 0]
 set argv {}
-package require satdepsolver-tcl 0.1.2
+package require satdepsolver-tcl 0.1.3
 package require tcltest
 namespace import ::tcltest::test
 

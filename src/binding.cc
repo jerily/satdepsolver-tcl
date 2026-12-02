@@ -251,5 +251,5 @@ extern "C" DLLEXPORT int Satdepsolver_Init(Tcl_Interp* interp) {
         !Tcl_CreateNamespace(interp, "::satdepsolver", nullptr, nullptr)) return TCL_ERROR;
     if (Tcl_EvalEx(interp, semver_script, sizeof(semver_script) - 1, TCL_EVAL_GLOBAL) != TCL_OK) return TCL_ERROR;
     Tcl_CreateObjCommand2(interp, "::satdepsolver::solve", solve, nullptr, nullptr);
-    return Tcl_PkgProvide(interp, "satdepsolver-tcl", "0.1.2");
+    return Tcl_PkgProvide(interp, "satdepsolver-tcl", "0.1.3");
 }
