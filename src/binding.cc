@@ -1,6 +1,6 @@
 #include <tcl.h>
-#if TCL_MAJOR_VERSION != 9 || TCL_MINOR_VERSION < 1
-#error "satdepsolver-tcl requires Tcl 9.1 headers or newer Tcl 9 headers"
+#if TCL_MAJOR_VERSION != 9
+#error "satdepsolver-tcl requires Tcl 9 headers"
 #endif
 #include <satdepsolver.h>
 #include "version.hpp"
@@ -246,10 +246,10 @@ int solve(void*, Tcl_Interp* interp, Tcl_Size argc, Tcl_Obj* const argv[]) try {
 } // namespace
 
 extern "C" DLLEXPORT int Satdepsolver_Init(Tcl_Interp* interp) {
-    if (!Tcl_InitStubs(interp, "9.1", 0)) return TCL_ERROR;
+    if (!Tcl_InitStubs(interp, "9.0", 0)) return TCL_ERROR;
     if (!Tcl_FindNamespace(interp, "::satdepsolver", nullptr, 0) &&
         !Tcl_CreateNamespace(interp, "::satdepsolver", nullptr, nullptr)) return TCL_ERROR;
     if (Tcl_EvalEx(interp, semver_script, sizeof(semver_script) - 1, TCL_EVAL_GLOBAL) != TCL_OK) return TCL_ERROR;
     Tcl_CreateObjCommand2(interp, "::satdepsolver::solve", solve, nullptr, nullptr);
-    return Tcl_PkgProvide(interp, "satdepsolver-tcl", "0.1.3");
+    return Tcl_PkgProvide(interp, "satdepsolver-tcl", "0.1.4");
 }

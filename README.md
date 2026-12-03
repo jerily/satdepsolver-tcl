@@ -1,10 +1,10 @@
 # satdepsolver-tcl
 
-Tcl 9.1 binding to the C++17 satdepsolver 0.6 library. It resolves a dependency problem against metadata supplied by the caller. It does no network or filesystem I/O while resolving.
+Tcl 9 binding to the C++17 satdepsolver 0.6 library. It resolves a dependency problem against metadata supplied by the caller. It does no network or filesystem I/O while resolving.
 
 ## Build and load
 
-Build with the installed satdepsolver 0.6 CMake package and Tcl 9.1 development files.
+Build with Tcl 9 development files (9.0 or later) and the installed satdepsolver 0.6 CMake package.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/your/prefix
@@ -16,7 +16,7 @@ cmake --install build --prefix /your/prefix
 Use `-DSATDEPSOLVER_SOURCE_DIR=/path/to/satdepsolver-cpp` to build against the pinned header checkout. Add the installed package directory to Tcl's `auto_path` if the prefix is outside the interpreter's normal package path.
 
 ```tcl
-package require satdepsolver-tcl 0.1.3
+package require satdepsolver-tcl 0.1.4
 proc localCandidates {catalog demanded otherPending} {
     if {[dict exists $catalog $demanded]} {return [dict get $catalog $demanded]}
     return {candidates {}}

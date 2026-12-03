@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(satdepsolver_tcl VERSION 0.1.3 LANGUAGES C CXX)
+project(satdepsolver_tcl VERSION 0.1.4 LANGUAGES C CXX)
 include(GNUInstallDirs)
 
 if(NOT TARGET satdepsolver::satdepsolver)
@@ -9,9 +9,14 @@ if(NOT TARGET satdepsolver::satdepsolver)
         find_package(satdepsolver 0.6 CONFIG REQUIRED)
     endif()
 endif()
-find_path(TCL_INCLUDE_PATH tcl.h PATH_SUFFIXES tcl9.1 REQUIRED)
-find_library(TCL_STUB_LIBRARY NAMES tclstub tclstub9.1 REQUIRED)
-find_program(TCL_TCLSH NAMES tclsh9.1 REQUIRED)
+find_path(TCL_INCLUDE_PATH tcl.h PATH_SUFFIXES tcl9.0 tcl9.1 REQUIRED)
+file(STRINGS "${TCL_INCLUDE_PATH}/tcl.h" tcl_version_line REGEX "define[ \t]+TCL_VERSION[ \t]+")
+if(NOT tcl_version_line MATCHES "\"(9\\.[0-9]+)\"")
+    message(FATAL_ERROR "Tcl 9 development headers are required")
+endif()
+set(tcl_version "${CMAKE_MATCH_1}")
+find_library(TCL_STUB_LIBRARY NAMES tclstub${tcl_version} tclstub NAMES_PER_DIR REQUIRED)
+find_program(TCL_TCLSH NAMES tclsh${tcl_version} REQUIRED)
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/semver.tcl)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/semver.tcl" SEMVER_SCRIPT)
@@ -33,7 +38,7 @@ endforeach()
 set_target_properties(satdepsolver_tcl_shared PROPERTIES PREFIX "" OUTPUT_NAME satdepsolver)
 set(pkg_dir "${CMAKE_INSTALL_LIBDIR}/satdepsolver-tcl${PROJECT_VERSION}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/pkgIndex.tcl" CONTENT
-"if {![package vsatisfies [package provide Tcl] 9.1]} {return}
+"if {![package vsatisfies [package provide Tcl] 9.0]} {return}
 package ifneeded satdepsolver-tcl ${PROJECT_VERSION} [list load [file join \$dir $<TARGET_FILE_NAME:satdepsolver_tcl_shared>] Satdepsolver]
 ")
 install(TARGETS satdepsolver_tcl_shared LIBRARY DESTINATION "${pkg_dir}" RUNTIME DESTINATION "${pkg_dir}")
